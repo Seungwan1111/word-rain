@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#040714">
+  <title>Patent Word Rain · 특허 영어 산성비</title>
+  <meta name="description" content="특허 실무 영어를 타자 게임으로 익히는 브라우저 게임">
+  <!-- 카카오톡 등 링크 미리보기 -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Patent Word Rain · 특허 영어 산성비">
+  <meta property="og:description" content="떨어지는 특허 실무 영어를 쳐서 터뜨리는 타자 게임. 휴대폰에서도 할 수 있어요.">
+  <!-- 배포 후 절대 주소로 미리보기 이미지를 지정하세요: <meta property="og:image" content="https://<아이디>.github.io/<저장소>/og.png"> -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 겨울 밤하늘 배경 -->
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="moon" aria-hidden="true"></div>
+  <div class="hills" aria-hidden="true"></div>
+
+  <main id="app">
+    <header class="hud">
+      <div class="hud-item score-item"><span class="hud-label">점수</span><strong id="score">0</strong></div>
+      <div class="hud-item"><span class="hud-label" id="hudMode">타자 모드</span><strong id="hudStage">1단계</strong></div>
+      <div class="hud-item"><span class="hud-label">속도</span><strong id="hudLevel">Lv 1</strong></div>
+      <div class="hud-item hp-item">
+        <span class="hud-label">쌓인 눈</span>
+        <div class="hp-bar" role="progressbar" aria-label="땅 체력" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="hpFill" class="hp-fill"></div></div>
+      </div>
+      <button id="soundBtn" type="button" class="icon-btn" aria-label="소리 켜기/끄기" aria-pressed="true">🔊</button>
+      <button id="pauseBtn" type="button" class="icon-btn" aria-label="일시정지">⏸</button>
+    </header>
+
+    <div id="field" class="field">
+      <div id="combo" class="combo" aria-live="polite"></div>
+      <div id="banner" class="banner"></div>
+      <div id="flash" class="flash"></div>
+    </div>
+
+    <div id="ground" class="ground"><div class="snow-cover"></div></div>
+
+    <div class="input-row">
+      <input id="answer" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="답 입력" disabled>
+      <p id="hint" class="hint" aria-live="polite"></p>
+    </div>
+
+    <!-- 시작 화면 -->
+    <div id="setupOverlay" class="overlay">
+      <div class="panel start-panel">
+        <p class="eyebrow">❄ 특허 실무 영어 타자 게임</p>
+        <h1 class="title">Patent Word Rain</h1>
+        <p class="subtitle">특허 영어 산성비</p>
+
+        <ol class="rules">
+          <li class="only-desktop">떨어지는 단어를 정확히 입력하고 <kbd>Enter</kbd>를 누르면 '팡' 하고 터져요. 띄어쓰기까지 정확히!</li>
+          <li class="only-touch">떨어지는 단어를 정확히 끝까지 치면 자동으로 '팡' 하고 터져요. 띄어쓰기까지 정확히!</li>
+          <li>연속으로 맞히면 콤보 보너스, <span class="gold-text">★ 황금 단어</span>를 맞히면 화면의 단어가 모두 사라져요.</li>
+          <li>단어가 땅에 닿으면 쌓인 눈이 녹아요. 눈이 다 녹으면 게임 끝!</li>
+        </ol>
+
+        <div class="option-group">
+          <span class="option-label">모드</span>
+          <div class="seg" id="modeSeg" role="radiogroup" aria-label="모드">
+            <button type="button" role="radio" data-mode="typing">타자 모드<small>영어 표현을 그대로 치기</small></button>
+            <button type="button" role="radio" data-mode="memory">암기 모드<small>한국어 용어 → 영어로</small></button>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <span class="option-label">난이도</span>
+          <div class="seg seg-stage" id="stageSeg" role="radiogroup" aria-label="난이도">
+            <button type="button" role="radio" data-stage="1">1단계<small>기본 용어</small></button>
+            <button type="button" role="radio" data-stage="2">2단계<small>심사·절차</small></button>
+            <button type="button" role="radio" data-stage="3">3단계<small>청구항 표현</small></button>
+            <button type="button" role="radio" data-stage="all">전체<small>1→2→3 합류</small></button>
+          </div>
+        </div>
+
+        <p class="best-line">이 설정의 최고 기록 <strong id="startBest">-</strong></p>
+        <button id="startBtn" type="button" class="btn primary big">START <kbd class="only-desktop">Enter</kbd></button>
+      </div>
+    </div>
+
+    <div id="pauseOverlay" class="overlay" hidden>
+      <div class="panel overlay-panel">
+        <h2>일시정지</h2>
+        <div class="btn-row">
+          <button id="resumeBtn" type="button" class="btn primary">계속하기 <kbd class="only-desktop">Esc</kbd></button>
+          <button id="quitBtn" type="button" class="btn">그만하기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 게임 오버 화면 -->
+    <div id="overOverlay" class="overlay" hidden>
+      <div class="panel result-panel">
+        <p class="eyebrow" id="overMeta">타자 모드 · 1단계</p>
+        <h2 id="overTitle">게임 오버</h2>
+        <p class="over-score" id="overScore">0</p>
+        <p id="newBest" class="new-best" hidden>🏆 최고 기록 경신!</p>
+
+        <dl class="stats">
+          <div><dt>맞힌 단어</dt><dd id="stHits">0</dd></div>
+          <div><dt>타자 속도</dt><dd><span id="stCpm">0</span><small>타/분</small></dd></div>
+          <div><dt>최고 기록</dt><dd id="stBest">0</dd></div>
+        </dl>
+
+        <div class="wrong-box">
+          <h3>오답 단어장 <span id="missCount" class="badge">0</span></h3>
+          <ul id="missList" class="term-list"></ul>
+        </div>
+
+        <div class="btn-row">
+          <button id="retryBtn" type="button" class="btn primary">다시 하기 <kbd class="only-desktop">Enter</kbd></button>
+          <button id="setupBtn" type="button" class="btn">처음으로</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="words.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
